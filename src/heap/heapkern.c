@@ -52,7 +52,7 @@ heap_u16 heap_kernel_pm_initialize(void) {
       xms()->block != XMS_HELD || xms()->lock != XMS_HELD ||
       xms()->local != XMS_HELD)
     return first(HEAP_KERNEL_FAILURE);
-  if (heap_initialize(heap(), xms()->physical_base))
+  if (heap_initialize(heap(), xms()->physical_base, xms()->usable_paragraphs))
     return first(HEAP_KERNEL_FAILURE);
   ops->install = heap_gdt_install;
   ops->invalidate = heap_gdt_invalidate;

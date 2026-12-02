@@ -1,87 +1,107 @@
 # Rivet/286
 
-Rivet/286 runs 16-bit protected mode programs under DOS on an Intel 80286.
-It gives each program a 512 KiB heap above the first megabyte of RAM. DOS
-still provides the filesystem and can run other DOS programs on the
-application's behalf.
+Rivet/286 is a DOS extender for the Intel 80286. It lets a 16-bit program
+keep data in extended memory and read and write it directly. DOS still
+handles files and runs other programs. Rivet also runs on a 386.
 
-The extender is `RIVET.COM`. Applications use the PM16 executable format.
-The included assembly example writes a file and returns to the DOS prompt.
 Rivet grew out of PMTEST, a DOS hosted operating system for testing the
 IA-16 compiler suite. [To-do list](TODO.md)
 
-## Build
+## Run the demo in DOS
 
-You need GNU Make, NASM, DOSBox-X and a `legacycc` installation with the
-`msc600` profile. Make uses NASM for the assembly sources and runs
-Microsoft C 6.00A and LINK through `legacycc`.
+The GitHub download contains source only. A build puts the extender
+(`RIVET.COM`) and the demo (`DEMO.P16`) in `build/`. Copy those two
+files into a writable directory on your DOS drive.
+[Build from source](#build-from-source)
 
-```sh
-make all demo
-```
-
-The output files are `build/RIVET.COM` and `build/DEMO.P16`. Make looks for
-`legacycc` in `../legacycc`. To use a different installation, pass
-`LEGACYCC_HOME=/path/to/legacycc` to Make. Set `LEGACYCC_DOSBOX` to the
-DOSBox-X executable if it is outside your PATH. `make clean` removes the
-build directory.
-
-On macOS, open `Rivet286.xcodeproj` and press Command-B in the `Rivet286`
-scheme. Xcode runs `make all demo` in the checkout. If necessary, set
-`LEGACYCC_HOME` in the target's build settings.
-
-## Run the example
-
-Boot DOS with HIMEM.SYS loaded and EMM386 disabled. The example runs under
-MS-DOS 6.22 with HIMEM.SYS 2.50 on the DOSBox-X 286 and 386 configurations
-with 4 MiB of RAM. Copy both output files into a writable DOS directory.
+Boot DOS with `HIMEM.SYS` loaded and `EMM386` disabled. MS-DOS 6.22 in
+DOSBox-X works with a 286 or 386 CPU and 4 MiB of RAM. At the DOS prompt,
+change to the directory containing the two files.
 
 ```text
 RIVET DEMO.P16
 TYPE RIVET.TXT
 ```
 
-The first command creates or overwrites `RIVET.TXT`. The second prints
-`Hello from Rivet/286.` [Assembly source](examples/demo.asm) ·
-[Writing a PM16 program](docs/pm16.md)
+The demo creates or overwrites `RIVET.TXT`. The `TYPE` command prints
+`Hello from Rivet/286.` [Demo source](examples/demo.asm) · [PM16 programming guide](docs/pm16.md)
 
-## Addressing memory on the 286
+## Build from source
 
-On a typical PC, DOS, its drivers and the running program share 640 KiB
-of conventional RAM. A real mode program addresses a byte with two numbers.
-The CPU multiplies the segment number by 16 and adds the offset. The highest
-address it can form this way is just under 64 KiB past the first megabyte,
-with address line A20 enabled.
+To assemble the demo by itself, run NASM on your host.
 
-Suppose a program has a 200 KiB table. Under DOS it can keep the table in
-conventional memory, use an XMS driver to copy parts of it down from
-extended memory, or use expanded memory (EMS) to map parts into a window.
-Under Rivet the program can read and write the table directly in extended
-memory.
+```sh
+nasm -f bin examples/demo.asm -o DEMO.P16
+```
 
-Protected mode changes the meaning of the segment register. It holds a
-**selector** that identifies a table entry called a **descriptor**. Rivet
-fills in the segment's starting address, length and access rights. The
-CPU adds the program's offset to that starting address and checks that the
-access is allowed.
+Building `RIVET.COM` takes GNU Make, NASM, DOSBox-X and a separate tool
+called `legacycc`. Its `msc600` profile runs Microsoft C 6.00A and LINK.
+You need to supply `legacycc` and the Microsoft tools.
 
-A descriptor can point anywhere in the 286's **16 MiB** physical address
-space. A 16-bit offset can reach **64 KiB** from that starting address.
-The program can therefore cover the 200 KiB table with four segments.
-On a machine with 16 MiB of address space, 15 MiB lie above the first
-megabyte. HIMEM manages the available RAM in that range. The 286 also
-supports separate privilege levels. Rivet runs one trusted application at
-the same privilege level as the extender. [Intel 80286 Programmer's
-Reference Manual, figure 6-6][intel286]
+With `legacycc` in a directory beside the Rivet checkout, build both files
+from the Rivet directory.
 
-## Executable and heap limits
+```sh
+make all demo
+```
 
-Rivet can load **195,840 bytes of code** in a PM16 file of up to **457,648
-bytes**. The loader places code, static data and stack in conventional
-memory. Each code segment, or bank, holds up to 65,280 bytes. A far call
-transfers control from one bank to another.
+For another location, use `make LEGACYCC_HOME=/path/to/legacycc all demo`.
+Set `LEGACYCC_DOSBOX` to the DOSBox-X executable if it is outside your
+`PATH`. On macOS you can also open `Rivet286.xcodeproj` and press
+Command-B. The Xcode project runs the same Makefile.
 
-| PM16 model and version | Code banks | Maximum code (bytes) | Maximum file (bytes) | Conventional RAM reserved for the application |
+## How a 286 addresses memory
+
+Suppose a program needs a 200 KiB table. Under real mode DOS, the program
+shares 640 KiB of conventional memory with DOS and its drivers. It can
+keep the table in extended memory and ask HIMEM to copy parts of it into
+conventional memory. With expanded memory (EMS), it can map pages of the
+table into a window.
+
+In protected mode the 286 can work on the table where it sits. What
+changes is how the processor finds the start of a segment.
+
+- In real mode, the CPU multiplies the segment register by 16 and adds
+  the offset. With the A20 address line enabled, the highest address is
+  just under 64 KiB past the first megabyte.
+- In protected mode, the segment register holds a **selector**. It picks
+  an entry in a table that Rivet sets up. Each entry, called a
+  **descriptor**, gives the segment's size, access rights and starting
+  address. That address can be anywhere in the 286's 16 MiB address space.
+
+The offset is still 16 bits wide, so each segment covers up to 64 KiB.
+Four segments cover the 200 KiB table. A C compiler using the huge
+memory model switches segments as the program indexes the array.
+Rivet runs one application at a time, at the same privilege level as the
+extender. [Intel 80286 Programmer's Reference Manual, figure 6-6][intel286]
+
+## Heap memory
+
+At startup Rivet asks HIMEM for its largest free block and uses the part
+below 16 MiB for the heap. With just the first 64 KiB of extended memory
+in use, a 12 MiB PC has nearly 11 MiB for the heap. A 16 MiB PC has
+nearly 15 MiB. Rivet holds this block until the program exits, including
+while it runs a DOS child. The extender itself occupies 64 KiB of
+conventional memory.
+
+Rivet can give one allocation the whole heap or divide it among up to
+112 allocations. On the 16 MiB machine, a huge model C program can call
+`malloc(12UL * 1024 * 1024)` and index the result as a single array.
+Link it with an IA-16 C library that uses version 3 of Rivet's heap
+service. Older huge model libraries can allocate 512 KiB at a time.
+Small and medium model C programs use the near heap for `malloc`. In the
+compact and large models the IA-16 library limits each allocation to
+32,767 bytes. [PM16 heap requests](docs/pm16.md#heap-requests)
+
+## Executable size
+
+Rivet loads a PM16 program's code, static data and stack in conventional
+memory. The largest executable it can load is **457,648 bytes**, of which
+up to **195,840 bytes** can be code. Each code segment, also called a bank,
+holds up to 65,280 bytes. A program with 1 MiB of code would need at
+least 17 banks. Rivet's loader supports three.
+
+| PM16 model and version | Code banks | Maximum code (bytes) | Maximum file (bytes) | Conventional RAM for the program |
 | --- | ---: | ---: | ---: | ---: |
 | Small, 0100h (demo) | 1 | 65,280 | 130,078 | 128 KiB |
 | Medium, 0200h | 2 | 130,560 | 195,406 | 192 KiB |
@@ -90,91 +110,73 @@ transfers control from one bank to another.
 | Huge, 0300h | 2 | 130,560 | 392,344 | 448 KiB |
 | Huge, 0301h | 3 | 195,840 | 457,648 | 512 KiB |
 
-The file contains a header, code and initialized data. The loader allocates
-space for the stack and zero-initialized variables. Small and medium
-programs share one segment between data and stack. The other models have
-a separate stack.
+The file contains a header, code and initialized data. The loader supplies
+space for the stack and uninitialized data. Small and medium programs
+share one segment between data and stack. The other models have a
+separate stack.
 
-The heap is the same size in every model. Rivet asks HIMEM for one
-contiguous 512 KiB block below the 16 MiB mark. An application can take the
-whole heap in one allocation and access it in eight 64 KiB segments, or
-divide it among up to 112 allocations. For the largest huge program, Rivet
-reserves 512 KiB of conventional memory plus the 512 KiB heap. The extender
-itself occupies another 64 KiB of conventional memory.
+## Calling DOS
 
-A 286 can execute a program with 1 MiB of code. At PM16's bank size, the
-linker would have to divide the code among at least 17 banks, and the
-loader would have to place them in extended memory. Rivet currently loads
-at most three.
+A PM16 program calls Rivet through interrupt 60h. To write a file, Rivet
+copies up to 512 bytes at a time into a buffer DOS can address. On a 286,
+returning to real mode to call DOS takes a CPU reset. Rivet gives the
+PC/AT BIOS a return address before the reset. The program stays in RAM
+and resumes in protected mode after the write.
 
-## DOS services
-
-PM16 programs call Rivet through interrupt 60h. For a file write, Rivet
-copies up to 512 bytes at a time into a buffer DOS can address. It switches
-to real mode, calls DOS, then resumes the program in protected mode. On a
-286 the return to real mode requires a CPU reset. Rivet gives the PC/AT
-BIOS a return address before the reset, so execution resumes with the
-program still in RAM.
-
-Programs can open, create, read, write, seek, truncate and close files.
-They can hold eight Rivet file handles at once and use DOS standard input
-and output for redirection. Start an application with
-`RIVET /R APP.P16 arguments` to pass it a command line and environment.
-It can search DOS directories, run a DOS `.COM` or `.EXE` and collect
-the child's exit status.
+Programs can search directories, keep eight files open and use DOS
+standard input and output for redirection. To pass a command line and
+environment, start the program with `RIVET /R APP.P16 arguments`. It
+can also run a DOS `.COM` or `.EXE` and read the child's exit status.
 
 ## DOS extenders on the 286 and 386
 
-| Environment | Where the application lives | Available services |
+| Environment | Program memory | Services |
 | --- | --- | --- |
-| [Real mode DOS][msdos] | A `.COM` starts in one 64 KiB segment. An MZ `.EXE` can span segments within the available DOS block. Overlays bring additional code in from disk. | DOS and BIOS interrupts |
+| [Real mode DOS][msdos] | A `.COM` starts in one 64 KiB segment. An MZ `.EXE` can use several segments in conventional memory. Programs can load overlays from disk. | DOS and BIOS interrupts |
 | [Rational DOS/16M][dos16m] (286) | Both code and data can occupy segments in extended memory. | DOS calls, direct hardware access and a protected mode debugger |
-| Rivet/286 | PM16 code and static data occupy conventional RAM. The heap occupies extended memory. | File and process services through interrupt 60h |
-| [Watcom DOS/4GW][watcom] (386) | A 32-bit Linear Executable (LE) uses a flat address space. | DOS and BIOS calls, interrupt handling, common DOS Protected Mode Interface (DPMI) services and optional disk-backed virtual memory |
+| Rivet/286 | Code and static data occupy conventional memory. The heap can use extended memory. | File and process services through interrupt 60h |
+| [Watcom DOS/4GW][watcom] (386) | A 32-bit Linear Executable (LE) uses a flat address space. | DOS and BIOS calls, interrupt handling, DOS Protected Mode Interface (DPMI) services and optional virtual memory |
 
-The 386 added 32-bit registers and offsets. With a flat memory model, one
-pointer can walk the entire 200 KiB table. The CPU supports 4 GiB of linear
-addresses. Paging lets an operating system map those addresses to RAM in
-4 KiB pieces. Virtual 8086 mode lets it run real mode software under a
-protected mode supervisor. The 386 can also return to real mode without
-a CPU reset. Rivet uses the same 16-bit addressing and PC/AT reset on
-both processors. [Intel 386 memory addressing][intel386] · [Virtual 8086
-mode][v86]
+The 386 added 32-bit registers and offsets. An extender such as DOS/4GW
+can give a program a flat address space, so a single segment covers the
+entire 200 KiB table. The processor can address 4 GiB this way. Paging
+lets an operating system map that space to RAM in 4 KiB pieces. Virtual
+8086 mode lets it run real mode programs under a protected mode
+supervisor. The 386 can also switch back to real mode without a reset.
+Rivet uses the 286 instructions and the PC/AT reset on both processors.
+[Intel 386 memory addressing][intel386] · [Virtual 8086 mode][v86]
 
 ## Running SPICE
 
-To run Berkeley's SPICE3f5 circuit simulator, Rivet needs to load code in
-extended memory. One 286 build contains 401,684 bytes of code in seven
-banks. With PMTEST's v4 loader and C runtime, it runs on an emulated IBM AT
-and uses software for double precision arithmetic.
+Berkeley SPICE3f5 uses large arrays to solve circuit equations. Those
+arrays can live in Rivet's heap. The simulator itself is too big for the
+current loader. PMTEST runs the 286 port on an emulated IBM AT by loading
+its code into extended memory. That port uses software floating point.
 [Berkeley SPICE3f5][spice]
 
 ## The 80287 math coprocessor
 
-The 80287 keeps its own registers, rounding mode and error state. When
-the 286 resets to call DOS, the original 80287 stays in protected mode.
-An extender must save the program's math state, prepare the coprocessor
-for DOS, then restore that state before the program resumes.
+The 80287 stays in protected mode when the 286 resets to call DOS. Rivet
+needs to save the program's floating point registers, put the coprocessor
+in real mode for DOS, then restore the registers and resume the program.
 
-On an emulated IBM AT, PMTEST's small model runtime uses the 80287 for
-single precision addition, subtraction, multiplication and division. It
-falls back to software when the chip is absent. Rivet still needs the
-runtime and the code that preserves the chip's state across DOS calls.
+PMTEST's small model C library uses the 80287 for single precision
+addition, subtraction, multiplication and division when the chip is
+present. Rivet applications currently use software floating point.
 
-## Porting a game like Doom
+## What would it take to run Doom?
 
-The original DOS Doom requires a 386 or later, 4 MiB of RAM and VGA.
-Its executable uses instructions the 286 cannot execute. Doom8088 is an
-example of a source port for 16-bit PCs. Its renderer simplifies the scene
+The original DOS version of Doom needs a 386 or later, 4 MiB of RAM and
+VGA. A 286 port would need a renderer that can do Doom's 32-bit fixed
+point arithmetic with 16-bit instructions. Doom8088 speeds up its renderer
 by drawing floors and ceilings without textures. [Doom system
 requirements][doom] · [Doom8088][doom8088]
 
-A Rivet port would need 286 implementations of the renderer's 32-bit fixed
-point arithmetic. A 320 × 200 frame at one byte per pixel fits in a single
-segment. Maps and textures would occupy other segments or load from disk as
-needed. Rivet supplies the file access. The port would also need access to
-VGA memory, keyboard input and a timer. Digitized sound requires sound card
-interrupts and DMA buffers. [id Software's renderer notes][renderer]
+A 320 × 200 frame at one byte per pixel fits in a single 286 segment.
+Maps and textures could occupy other segments in the heap. Rivet provides
+file access. The port would also need VGA output, keyboard input and a
+timer. Digitized sound would need sound card interrupts and DMA buffers.
+[id Software's renderer notes][renderer]
 
 ## Source layout
 
@@ -189,22 +191,17 @@ interrupts and DMA buffers. [id Software's renderer notes][renderer]
 ## Source style
 
 Format C sources and headers with the LLVM style in `.clang-format`.
-
-```sh
-git ls-files -z '*.c' '*.h' | xargs -0 clang-format -i
-```
-
-Keep shared code compatible with Microsoft C 6.00A. Use segmented pointer
-qualifiers in platform code and at the application interface. The kernel
-and path extension each compile several C files as one translation unit.
-Keep their implementation includes in order.
+Keep shared code compatible with Microsoft C 6.00A. The kernel and path
+extension each compile several C files as one translation unit. Keep
+their implementation includes in order. Use segmented pointer qualifiers
+in platform code and at the application interface.
 
 In NASM files, put labels at the left margin, indent instructions four
 spaces and put a space after each operand comma.
 
 ## License
 
-Rivet/286 is distributed under the [ISC license](LICENSE).
+Rivet/286 uses the [ISC license](LICENSE).
 
 [intel286]: https://bitsavers.trailing-edge.com/components/intel/80286/210498-005_80286_and_80287_Programmers_Reference_Manual_1987.pdf
 [intel386]: https://pdos.csail.mit.edu/6.828/2009/readings/i386/s05_03.htm

@@ -15,7 +15,7 @@ PM_COPY_NAME:
     mov bx, [ss:bp + 4]
     cmp bx, 0x100
     jb .static_selector
-    cmp bx, 0x7f8
+    cmp bx, 0xff8
     ja .bad
     test bx, 7
     jnz .bad

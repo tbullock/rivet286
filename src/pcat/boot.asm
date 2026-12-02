@@ -145,7 +145,7 @@ start:
     mov [gdt_alias + 4], dl
     mov bx, ax
     mov cx, dx
-    add bx, 0x5000
+    add bx, selector_window
     adc cx, 0
     mov [gdt_window + 2], bx
     mov [gdt_window + 4], cl
@@ -567,10 +567,7 @@ times 0x1a00-($-$$+0x100) db 0
 
 times 0x2000-($-$$+0x100) db 0
 incbin KERNEL_FILE
-; C text must leave the selector window at5000h..50FFh untouched.
-times 0x5000-($-$$+0x100) db 0
-
-; The kernel image ends before the separate selector window.
+; The gateway has a fixed far entry at 0008:5100.
 times 0x5100-($-$$+0x100) db 0
 %include "src/pcat/dos-gateway.inc"
 %include "src/pcat/native-service.inc"
@@ -580,9 +577,8 @@ times 0x5100-($-$$+0x100) db 0
 %include "src/pcat/hardware-task.inc"
 times 0x6000-($-$$+0x100) db 0
 
-; Heap-only tables and service text follow host metadata. Negative padding
-; fails hard if preceding regions or the table grow over their reservations.
-times 0xa000-($-$$+0x100) db 0
+; The real-mode stack grows down from 7FF0h. The GDT starts above it.
+times 0x8000-($-$$+0x100) db 0
 gdt:
     dq 0
 gdt_code: dw 0xffff, 0
@@ -604,8 +600,11 @@ gdt_extra: times 11 dq 0
 gdt_tss: dq 0
 gdt_gate: dq 0
 gdt_task: dq 0
-    times 0x800-($-gdt) db 0
+    times 0x1000-($-gdt) db 0
 gdt_end:
+selector_window: times 256 db 0
+
+; Heap records occupy A000h..A7FFh, below this service code.
 times 0xa800-($-$$+0x100) db 0
 %include "src/pcat/heap-native.inc"
 %include "src/pcat/hosted.inc"

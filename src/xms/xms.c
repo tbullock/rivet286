@@ -1,5 +1,7 @@
 /* Isolated lifetime policy; no interrupts, far calls, GDT stores or globals. */
 #include "xms.h"
+#define XMS_286_LIMIT 0x1000000UL
+#define XMS_286_MAX_KIB 15360u
 static void call(xms_u16 function, xms_u16 argument, struct xms_regs *r) {
   r->ax = r->bx = r->dx = 0;
   xms_raw(function, argument, r);
@@ -41,6 +43,7 @@ void xms_initialize(struct xms_state *s) {
       s->total_kib = 0;
   s->handle = s->block = s->lock = s->local = s->initial_a20 = 0;
   s->physical_base = 0;
+  s->usable_paragraphs = 0;
   s->primary.operation = s->primary.kind = s->cleanup.operation =
       s->cleanup.kind = 0;
   s->primary.raw = s->cleanup.raw = zero;
@@ -94,7 +97,8 @@ static xms_u16 cancel_local(struct xms_state *s, struct xms_regs *r) {
 }
 xms_u16 xms_prepare(struct xms_state *s) {
   struct xms_regs r;
-  xms_u16 kind;
+  xms_u16 kind, request_kib;
+  xms_u32 addressable_paragraphs;
   r.ax = r.bx = r.dx = 0;
   if (s->started)
     return fail(s, 0xffffu, XMS_STATE, &r);
@@ -114,9 +118,12 @@ xms_u16 xms_prepare(struct xms_state *s) {
     return fail(s, 8, (r.bx & 255u) >= 128u ? XMS_DRIVER : XMS_REPLY, &r);
   if (r.ax > r.dx)
     return fail(s, 8, XMS_REPLY, &r);
-  if (r.ax < 512u)
+  if (!r.ax)
     return fail(s, 8, XMS_CAPACITY, &r);
-  call(9, 512, &r);
+  request_kib = r.ax;
+  if (request_kib > XMS_286_MAX_KIB)
+    request_kib = XMS_286_MAX_KIB;
+  call(9, request_kib, &r);
   kind = boolean(&r);
   if (kind) {
     if (kind == XMS_REPLY)
@@ -138,9 +145,14 @@ xms_u16 xms_prepare(struct xms_state *s) {
   }
   s->lock = XMS_HELD;
   s->physical_base = ((xms_u32)r.dx << 16) | r.bx;
-  if (s->physical_base < 0x100000UL || s->physical_base > 0xf80000UL ||
+  if (s->physical_base < 0x100000UL || s->physical_base >= XMS_286_LIMIT ||
       (s->physical_base & 15u))
     return fail(s, 12, XMS_PHYSICAL, &r);
+  /* A larger machine may place the end of the locked block above 16 MiB. */
+  addressable_paragraphs = (XMS_286_LIMIT - s->physical_base) >> 4;
+  s->usable_paragraphs = (xms_u32)request_kib << 6;
+  if (s->usable_paragraphs > addressable_paragraphs)
+    s->usable_paragraphs = addressable_paragraphs;
   kind = a20_query(s, 0);
   if (kind)
     return kind;

@@ -16,8 +16,8 @@ struct heap_descriptor_result {
    does not promise continued accessibility. No GDT write or public ABI is
    implemented here. Results use caller-owned output objects: legacy MSC may
    allocate hidden static storage for a structure-valued function return. */
-void heap_descriptor_allocate(struct heap_state *, heap_u16,
-                              const struct heap_descriptor_ops *, heap_u16 *,
+void heap_descriptor_allocate(struct heap_state *, heap_u32, heap_u16,
+                              const struct heap_descriptor_ops *, heap_u32 *,
                               struct heap_descriptor_result *);
 void heap_descriptor_abort(struct heap_state *, heap_u16,
                            const struct heap_descriptor_ops *,

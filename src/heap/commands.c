@@ -1,36 +1,39 @@
 #include "commands.h"
-static heap_u16 word(const heap_u8 *p) {
-  return (heap_u16)((heap_u16)p[0] | ((heap_u16)p[1] << 8));
-}
-static void put_word(heap_u8 *p, heap_u16 value) {
-  p[0] = (heap_u8)(value & 255u);
-  p[1] = (heap_u8)(value >> 8);
-}
-static void put_result(heap_u8 *p, heap_u32 value) {
-  put_word(p, (heap_u16)(value & 65535UL));
-  put_word(p + 2, (heap_u16)(value >> 16));
-}
+#include "request.h"
+
 heap_u16 heap_command(struct heap_command_context *c, heap_u8 *record,
                       heap_u16 length) {
-  heap_u16 op, origin, paragraphs, i, status, error, maximum;
-  heap_u32 result;
+  heap_u16 version, op, origin, slot_limit, i, status, error;
+  heap_u32 paragraphs, maximum, result;
   struct heap_descriptor_result r;
   if (length != HEAP_COMMAND_BYTES || !record)
     return 1;
-  if (word(record) != 1u)
+  version = pm_read_word(record);
+  if (version != 1u && version != 3u)
     return 2;
-  op = word(record + 2);
+  op = pm_read_word(record + 2);
   if (op > 3u)
     return 3;
-  if (word(record + 4) || word(record + 10))
+  if (pm_read_word(record + 4) || pm_read_word(record + 10))
     return 4;
-  for (i = 12; i != 32; ++i)
+  paragraphs = pm_read_word(record + 8);
+  if (version == 1u) {
+    slot_limit = HEAP_LEGACY_SLOTS;
+    i = 12;
+  } else {
+    if (paragraphs)
+      return 4;
+    slot_limit = HEAP_SLOTS;
+    paragraphs = pm_read_dword(record + 12);
+    i = 16;
+  }
+  for (; i != HEAP_COMMAND_BYTES; ++i)
     if (record[i])
       return 4;
-  origin = word(record + 6);
-  paragraphs = word(record + 8);
+  origin = pm_read_word(record + 6);
   if ((op != 2u && origin) || (op != 1u && paragraphs) ||
-      (op == 1u && (!paragraphs || paragraphs > HEAP_PARAGRAPHS)))
+      (op == 1u && !paragraphs) ||
+      (version == 1u && paragraphs > HEAP_LEGACY_PARAGRAPHS))
     return 8;
   if (!c || !c->heap || !c->descriptors || !c->descriptors->install ||
       !c->descriptors->invalidate)
@@ -43,9 +46,10 @@ heap_u16 heap_command(struct heap_command_context *c, heap_u8 *record,
   if (!op)
     result = 15;
   else if (op == 3u)
-    result = heap_maximum(c->heap);
+    result = heap_maximum(c->heap, slot_limit);
   else if (op == 1u) {
-    heap_descriptor_allocate(c->heap, paragraphs, c->descriptors, &maximum, &r);
+    heap_descriptor_allocate(c->heap, paragraphs, slot_limit, c->descriptors,
+                             &maximum, &r);
     if (!r.error && !r.cleanup_error)
       result = r.selector;
     else {
@@ -77,8 +81,10 @@ heap_u16 heap_command(struct heap_command_context *c, heap_u8 *record,
       }
     }
   }
-  put_word(record + 10, c->cleanup_error);
-  put_result(record + 24, result);
-  put_word(record + 28, error);
+  if (version == 1u && result > HEAP_LEGACY_PARAGRAPHS)
+    result = HEAP_LEGACY_PARAGRAPHS;
+  pm_write_word(record + 10, c->cleanup_error);
+  pm_write_dword(record + 24, result);
+  pm_write_word(record + 28, error);
   return status;
 }

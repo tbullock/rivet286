@@ -38,6 +38,7 @@ struct xms_state {
   xms_u16 block, lock, local, initial_a20;
   xms_u32 physical_base;
   struct xms_failure primary, cleanup;
+  xms_u32 usable_paragraphs;
 };
 /* Raw real-mode adapter owns the resident far pointer, not the C manager.
    FFFF performs discovery (AX80 success); other function values are AH.

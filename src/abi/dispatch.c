@@ -62,7 +62,7 @@ static pm_word validate_buffer(const struct pm_request *r) {
     if (r->kind == PM_BUFFER_SELECTOR) {
       pm_word selector = (pm_word)(r->pointer >> 16);
       if (selector >= 0x100) {
-        if (selector > 0x7f8 || (selector & 7) ||
+        if (selector > 0xff8 || (selector & 7) ||
             r->count > 65536UL - (pm_dword)(pm_word)r->pointer)
           return PM_REQUEST_BAD_EXTENT;
         status = request_heap_extent(((pm_dword)selector << 12) +

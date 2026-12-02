@@ -5,11 +5,11 @@ Rivet grew out of PMTEST, a DOS hosted operating system for testing the IA-16 co
 ## Extender
 
 - [ ] Extend the loader to support code in extended memory. Use the PMTEST loader as a reference.
-- [ ] Let applications allocate more than 512 KiB on machines with 12 to 16 MiB of RAM.
-- [ ] Detect the 80287 at startup. Use hardware floating point when available and software otherwise.
+- [x] Let applications allocate more than 512 KiB on machines with 12 to 16 MiB of RAM.
+- [ ] Detect the 80287 at startup and use it when present. Use software floating point on machines without one.
 - [ ] Save and restore the 80287 registers across DOS calls.
 - [ ] Keep the DOS clock running during long calculations.
-- [ ] Extend the debugger to show C variables and step through far calls.
+- [ ] Show C variables in the debugger and support stepping through far calls.
 
 ## Applications and tools
 
@@ -22,5 +22,5 @@ Rivet grew out of PMTEST, a DOS hosted operating system for testing the IA-16 co
 ## Tests
 
 - [ ] Run the demo automatically on emulated 286 and 386 machines.
-- [ ] Port the PMTEST loader, memory allocation and DOS service tests for all five memory models.
-- [ ] Port the protection and task switching tests to Rivet and run them in 86Box and PCjs.
+- [ ] Port PMTEST's loader, heap and DOS service tests for all five memory models.
+- [ ] Run PMTEST's protection and task switching tests under Rivet in 86Box and PCjs.
