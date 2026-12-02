@@ -2,7 +2,9 @@
 #define PMTEST_HEAP_KERNEL_H
 #include "commands.h"
 #include "xms.h"
-#define HEAP_KERNEL_STATE 0x8000u
+#define HEAP_KERNEL_GDT 0x8000u
+#define HEAP_KERNEL_GDT_BYTES 0x1000u
+#define HEAP_KERNEL_STATE 0xa000u
 #define HEAP_KERNEL_XMS 0x9500u
 #define HEAP_KERNEL_RAW_ENTRY 0x9540u
 #define HEAP_KERNEL_CONTEXT 0x9560u
@@ -13,8 +15,8 @@ struct heap_kernel_flags {
   heap_u16 prepared, initialized, stopped, first_status;
   heap_u16 descriptor_error, descriptor_cleanup, pic_cleanup;
 };
-typedef char
-    heap_kernel_state_region[(sizeof(struct heap_state) <= 0x14d4u) ? 1 : -1];
+typedef char heap_kernel_state_region
+    [(sizeof(struct heap_state) <= 0xa800u - HEAP_KERNEL_STATE) ? 1 : -1];
 typedef char
     heap_kernel_xms_region[(sizeof(struct xms_state) <= 0x40u) ? 1 : -1];
 typedef char heap_kernel_context_region
@@ -25,7 +27,7 @@ typedef char
     heap_kernel_flags_region[(sizeof(struct heap_kernel_flags) <= 0x20u) ? 1
                                                                          : -1];
 typedef char heap_kernel_regions_disjoint
-    [(HEAP_KERNEL_STATE + 0x14d4u <= HEAP_KERNEL_XMS &&
+    [(HEAP_KERNEL_GDT + HEAP_KERNEL_GDT_BYTES <= HEAP_KERNEL_XMS &&
       HEAP_KERNEL_XMS + 0x40u <= HEAP_KERNEL_RAW_ENTRY &&
       HEAP_KERNEL_RAW_ENTRY + 4u <= HEAP_KERNEL_CONTEXT &&
       HEAP_KERNEL_CONTEXT + 0x20u <= HEAP_KERNEL_OPERATIONS &&

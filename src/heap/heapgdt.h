@@ -10,7 +10,7 @@
 #ifdef _MSC_VER
 /* The real-mode diagnostic table reads these target word offsets directly. */
 typedef char
-    heap_xms_report_layout[(sizeof(struct xms_state) == 46 &&
+    heap_xms_report_layout[(sizeof(struct xms_state) == 50 &&
                             offsetof(struct xms_state, version) == 4 &&
                             offsetof(struct xms_state, block) == 14 &&
                             offsetof(struct xms_state, lock) == 16 &&
@@ -18,6 +18,8 @@ typedef char
                             offsetof(struct xms_state, physical_base) == 22 &&
                             offsetof(struct xms_state, primary) == 26 &&
                             offsetof(struct xms_state, cleanup) == 36 &&
+                            offsetof(struct xms_state, usable_paragraphs) ==
+                                46 &&
                             sizeof(struct xms_failure) == 10)
                                ? 1
                                : -1];

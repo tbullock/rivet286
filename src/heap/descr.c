@@ -44,21 +44,22 @@ void heap_descriptor_abort(struct heap_state *s, heap_u16 reference,
   *out = r;
   return;
 }
-void heap_descriptor_allocate(struct heap_state *s, heap_u16 paragraphs,
+void heap_descriptor_allocate(struct heap_state *s, heap_u32 paragraphs,
+                              heap_u16 slot_limit,
                               const struct heap_descriptor_ops *ops,
-                              heap_u16 *maximum,
+                              heap_u32 *maximum,
                               struct heap_descriptor_result *out) {
   struct heap_descriptor_result r, rollback;
   struct heap_alias alias;
   heap_u16 i, count, error;
   initial(&r);
   if (!ops || !ops->install || !ops->invalidate) {
-    *maximum = heap_maximum(s);
+    *maximum = heap_maximum(s, slot_limit);
     r.error = HEAP_BAD_ARGUMENT;
     *out = r;
     return;
   }
-  r.error = heap_begin(s, paragraphs, &r.reference, maximum);
+  r.error = heap_begin(s, paragraphs, slot_limit, &r.reference, maximum);
   if (r.error) {
     *out = r;
     return;

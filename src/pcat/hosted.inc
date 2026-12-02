@@ -1,5 +1,5 @@
 ; Opt-in HOSTED-only startup wrappers and one-way register termination.
-; Entire9F00..9FFF span is reserved outside snapshot95C0..9EFF/GDTA000.
+; The 9F00h..9FFFh context follows the startup snapshot below the heap records.
 hosted_collect:
     mov word [cs:0x9f18], 0x200c
     jmp hosted_wrapper

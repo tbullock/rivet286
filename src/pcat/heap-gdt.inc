@@ -1,11 +1,11 @@
-; Protected heap descriptor callbacks. The GDT lives at DATA:A000.
-; The GDTR limit is 07FFh, and these callbacks own only the heap slots.
+; Protected heap descriptor callbacks. The GDT lives at DATA:8000.
+; The GDTR limit is 0FFFh, and these callbacks own only the heap slots.
 ; Preconditions: CPL0, DS=SS=0010, client stopped, NMI/IRQ ownership established,
 ; trusted serialized heap callbacks, no callback reentry, valid near objects.
 ; Legacy C ABI: u16 heap_gdt_install(void *context,const struct heap_alias *);
 ; heap_alias layout: u32 physical_base@0,u16 selector@4,limit@6,present@8.
 ; Callback failure may leave descriptors absent: caller must keep client stopped.
-%define HEAP_GDT_OFFSET 0xa000
+%define HEAP_GDT_OFFSET 0x8000
 %define HEAP_GDT_MEM
 
 global _heap_gdt_install
@@ -105,7 +105,7 @@ heap_gdt_selector:
     jnz .bad
     cmp bx, 0x0100
     jb .bad
-    cmp bx, 0x07f8
+    cmp bx, 0x0ff8
     ja .bad
     mov di, bx
     add di, HEAP_GDT_OFFSET
