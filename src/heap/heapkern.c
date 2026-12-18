@@ -37,7 +37,8 @@ static void diagnostics(heap_u16 error, heap_u16 cleanup) {
 heap_u16 heap_kernel_real_prepare(void) {
   struct heap_kernel_flags *f = flags();
   f->prepared = f->initialized = f->stopped = f->first_status = 0;
-  f->descriptor_error = f->descriptor_cleanup = f->pic_cleanup = 0;
+  f->descriptor_error = f->descriptor_cleanup = f->pic_cleanup = f->code_banks =
+      0;
   xms_initialize(xms());
   if (xms_prepare(xms()))
     return first(HEAP_KERNEL_FAILURE);
@@ -47,17 +48,30 @@ heap_u16 heap_kernel_real_prepare(void) {
 heap_u16 heap_kernel_pm_initialize(void) {
   struct heap_command_context *c = command();
   struct heap_descriptor_ops *ops = operations();
+  struct heap_state *s = heap();
+  heap_u16 banks = flags()->code_banks;
+  heap_u32 code_paragraphs = (heap_u32)banks << 12;
+  heap_u16 slot = HEAP_LEGACY_SLOTS;
   if (!flags()->prepared || flags()->initialized || flags()->stopped ||
       flags()->first_status || !xms()->ready || xms()->primary.kind ||
       xms()->block != XMS_HELD || xms()->lock != XMS_HELD ||
       xms()->local != XMS_HELD)
     return first(HEAP_KERNEL_FAILURE);
-  if (heap_initialize(heap(), xms()->physical_base, xms()->usable_paragraphs))
+  if (banks == 1u || banks > 32u ||
+      code_paragraphs >= xms()->usable_paragraphs ||
+      heap_initialize(s, xms()->physical_base + ((heap_u32)banks << 16),
+                      xms()->usable_paragraphs - code_paragraphs))
     return first(HEAP_KERNEL_FAILURE);
+  /* Banks after 0038h and 0048h occupy consecutive descriptors at 0800h.
+     The heap allocates both descriptors of a logical slot together. */
+  while (banks > 2u) {
+    s->logical[slot++] = HEAP_RECORDS + 1u;
+    banks -= 2u;
+  }
   ops->install = heap_gdt_install;
   ops->invalidate = heap_gdt_invalidate;
   ops->context = 0;
-  c->heap = heap();
+  c->heap = s;
   c->descriptors = ops;
   c->client.ds = c->client.es = c->client.ss = 0;
   c->terminal = c->cleanup_reference = c->descriptor_error = c->cleanup_error =

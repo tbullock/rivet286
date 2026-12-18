@@ -14,6 +14,8 @@
 struct heap_kernel_flags {
   heap_u16 prepared, initialized, stopped, first_status;
   heap_u16 descriptor_error, descriptor_cleanup, pic_cleanup;
+  /* The v4 loader publishes the number of 64 KiB XMS code banks here. */
+  heap_u16 code_banks;
 };
 typedef char heap_kernel_state_region
     [(sizeof(struct heap_state) <= 0xa800u - HEAP_KERNEL_STATE) ? 1 : -1];

@@ -8,10 +8,11 @@
 #include "xms.h"
 #include <stddef.h>
 #ifdef _MSC_VER
-/* The real-mode diagnostic table reads these target word offsets directly. */
+/* The loader and real-mode diagnostics read these target offsets directly. */
 typedef char
     heap_xms_report_layout[(sizeof(struct xms_state) == 50 &&
                             offsetof(struct xms_state, version) == 4 &&
+                            offsetof(struct xms_state, handle) == 12 &&
                             offsetof(struct xms_state, block) == 14 &&
                             offsetof(struct xms_state, lock) == 16 &&
                             offsetof(struct xms_state, local) == 18 &&
@@ -27,7 +28,8 @@ typedef char heap_flag_report_layout
     [(offsetof(struct heap_kernel_flags, first_status) == 6 &&
       offsetof(struct heap_kernel_flags, descriptor_error) == 8 &&
       offsetof(struct heap_kernel_flags, descriptor_cleanup) == 10 &&
-      offsetof(struct heap_kernel_flags, pic_cleanup) == 12)
+      offsetof(struct heap_kernel_flags, pic_cleanup) == 12 &&
+      offsetof(struct heap_kernel_flags, code_banks) == 14)
          ? 1
          : -1];
 typedef char

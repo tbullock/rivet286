@@ -219,6 +219,8 @@ load_program:
     cmp word [HEADER + 4], 0x0100
     jne bad_format
 .profile_ready:
+    cmp word [HEADER + 4], 0x0400
+    je load_v4
     cmp word [HEADER + 4], 0x0301
     je load_v3
     cmp word [HEADER + 4], 0x0300

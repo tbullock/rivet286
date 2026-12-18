@@ -46,6 +46,15 @@ client_failure_cleanup:
     jne .clear_failed
     inc byte [loader_cleanup_state] ; bit0 is independently scanned clear.
 .clear_failed:
+    ; A failed v4 transfer may already own the locked XMS block and A20.
+    ; Its descriptors are published only after the final successful close.
+    cmp byte [v4_xms_live], 0
+    je .file
+    call 0x2009
+    test ax, ax
+    jz .file
+    or byte [loader_cleanup_state], 8
+.file:
     mov bx, [file_handle]
     cmp bx, 0xffff
     je .file_done

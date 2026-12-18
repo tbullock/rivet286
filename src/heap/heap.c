@@ -158,7 +158,7 @@ heap_u16 heap_find_live(const struct heap_state *s, heap_u16 selector,
     return HEAP_BAD_ORIGIN;
   slot = (heap_u16)((selector - 0x100u) / 16u);
   index = s->logical[slot];
-  if (!index || s->records[index - 1u].phase != LIVE ||
+  if (!index || index > HEAP_RECORDS || s->records[index - 1u].phase != LIVE ||
       s->records[index - 1u].logical_first != (heap_u8)slot)
     return HEAP_BAD_ORIGIN;
   *reference = index;

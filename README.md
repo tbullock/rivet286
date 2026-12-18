@@ -1,11 +1,11 @@
 # Rivet/286
 
 Rivet/286 is a DOS extender for the Intel 80286. It lets a 16-bit program
-keep data in extended memory and read and write it directly. DOS still
+run code and read and write data directly in extended memory. DOS still
 handles files and runs other programs. Rivet also runs on a 386.
 
 Rivet grew out of PMTEST, a DOS hosted operating system for testing the
-IA-16 compiler suite. [To-do list](TODO.md)
+IA-16 compiler suite. [Running SPICE](#running-spice) · [To-do list](TODO.md)
 
 ## Run the demo in DOS
 
@@ -77,15 +77,17 @@ extender. [Intel 80286 Programmer's Reference Manual, figure 6-6][intel286]
 
 ## Heap memory
 
-At startup Rivet asks HIMEM for its largest free block and uses the part
-below 16 MiB for the heap. With just the first 64 KiB of extended memory
-in use, a 12 MiB PC has nearly 11 MiB for the heap. A 16 MiB PC has
-nearly 15 MiB. Rivet holds this block until the program exits, including
-while it runs a DOS child. The extender itself occupies 64 KiB of
-conventional memory.
+At startup Rivet asks HIMEM for its largest free block. The 286 can use
+the part below 16 MiB. For PM16 version `0400h`, Rivet reserves 64 KiB
+per code bank at the start of the block. The rest goes to the heap.
+Earlier versions leave the whole block available to the heap. Rivet holds
+the block until the program exits, including while it runs a DOS child.
+The extender itself occupies 64 KiB of conventional memory.
 
-Rivet can give one allocation the whole heap or divide it among up to
-112 allocations. On the 16 MiB machine, a huge model C program can call
+Rivet supports up to 112 allocations. With just the first 64 KiB of
+extended memory in use, a huge model program has nearly 11 MiB of heap
+on a 12 MiB PC and nearly 15 MiB on a 16 MiB PC. It can take the whole
+heap in one allocation. On the 16 MiB machine, a C program can call
 `malloc(12UL * 1024 * 1024)` and index the result as a single array.
 Link it with an IA-16 C library that uses version 3 of Rivet's heap
 service. Older huge model libraries can allocate 512 KiB at a time.
@@ -95,11 +97,11 @@ compact and large models the IA-16 library limits each allocation to
 
 ## Executable size
 
-Rivet loads a PM16 program's code, static data and stack in conventional
-memory. The largest executable it can load is **457,648 bytes**, of which
-up to **195,840 bytes** can be code. Each code segment, also called a bank,
-holds up to 65,280 bytes. A program with 1 MiB of code would need at
-least 17 banks. Rivet's loader supports three.
+Each code segment, also called a bank, holds up to 65,280 bytes. A program
+with 1 MiB of code needs at least 17 banks. [PM16 version 0400h](docs/pm16.md#code-in-extended-memory)
+supports up to 32 banks in extended memory. Earlier versions load code
+in conventional memory. Static data and the stack always use conventional
+memory.
 
 | PM16 model and version | Code banks | Maximum code (bytes) | Maximum file (bytes) | Conventional RAM for the program |
 | --- | ---: | ---: | ---: | ---: |
@@ -109,6 +111,8 @@ least 17 banks. Rivet's loader supports three.
 | Compact, 0201h or large, 0200h | 2 | 130,560 | 326,272 | 384 KiB |
 | Huge, 0300h | 2 | 130,560 | 392,344 | 448 KiB |
 | Huge, 0301h | 3 | 195,840 | 457,648 | 512 KiB |
+| Medium, 0400h | 2–32 | 2,088,960 | 2,154,550 | 64 KiB |
+| Large, 0400h | 2–32 | 2,088,960 | 2,285,440 | 256 KiB |
 
 The file contains a header, code and initialized data. The loader supplies
 space for the stack and uninitialized data. Small and medium programs
@@ -134,7 +138,7 @@ can also run a DOS `.COM` or `.EXE` and read the child's exit status.
 | --- | --- | --- |
 | [Real mode DOS][msdos] | A `.COM` starts in one 64 KiB segment. An MZ `.EXE` can use several segments in conventional memory. Programs can load overlays from disk. | DOS and BIOS interrupts |
 | [Rational DOS/16M][dos16m] (286) | Both code and data can occupy segments in extended memory. | DOS calls, direct hardware access and a protected mode debugger |
-| Rivet/286 | Code and static data occupy conventional memory. The heap can use extended memory. | File and process services through interrupt 60h |
+| Rivet/286 | Code and the heap can use extended memory. Static data and the stack use conventional memory. | File and process services through interrupt 60h |
 | [Watcom DOS/4GW][watcom] (386) | A 32-bit Linear Executable (LE) uses a flat address space. | DOS and BIOS calls, interrupt handling, DOS Protected Mode Interface (DPMI) services and optional virtual memory |
 
 The 386 added 32-bit registers and offsets. An extender such as DOS/4GW
@@ -148,11 +152,30 @@ Rivet uses the 286 instructions and the PC/AT reset on both processors.
 
 ## Running SPICE
 
-Berkeley SPICE3f5 uses large arrays to solve circuit equations. Those
-arrays can live in Rivet's heap. The simulator itself is too big for the
-current loader. PMTEST runs the 286 port on an emulated IBM AT by loading
-its code into extended memory. That port uses software floating point.
-[Berkeley SPICE3f5][spice]
+The 286 port of [Berkeley SPICE3f5][spice] runs in batch mode with
+software floating point. The size-optimized build has 401,684 bytes of
+code in seven banks. Rivet loads them into 448 KiB of extended memory.
+The program uses one 64 KiB segment for its data and stack.
+
+You need the medium model PM16 `0400h` build of `SPICE.P16`, supplied
+separately. Copy it, `RIVET.COM` and the [example circuits](examples/spice/)
+to a writable DOS directory. Boot DOS with `HIMEM.SYS` loaded and
+`EMM386` disabled. From that directory, run
+
+```text
+RIVET /R SPICE.P16 -r DIVIDER.RAW DIVIDER.CIR
+TYPE DIVIDER.RAW
+```
+
+The two 1 kΩ resistors divide a 10 V supply in half. Under `Values:`
+you should see 10 V at `in`, 5 V at `out` and −0.005 A at `v1#branch`.
+The other examples calculate how a capacitor charges over time and how
+the voltage across a diode changes as the supply rises.
+
+```text
+RIVET /R SPICE.P16 -r RC.RAW RC.CIR
+RIVET /R SPICE.P16 -r DIODE.RAW DIODE.CIR
+```
 
 ## The 80287 math coprocessor
 
@@ -182,7 +205,7 @@ timer. Digitized sound would need sound card interrupts and DMA buffers.
 
 | Directory | Contents |
 | --- | --- |
-| `examples/` | Assembly demo |
+| `examples/` | Assembly demo and SPICE circuits |
 | `src/pcat/` | Program loader, protected mode entry and return to DOS |
 | `src/abi/` | DOS service request records |
 | `src/heap/`, `src/xms/` | Heap allocator and XMS driver interface |

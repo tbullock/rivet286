@@ -116,7 +116,7 @@ start:
     push word [dos_flags]
     popf
     cld
-    call 0x2003
+    call prepare_heap
     cli
     test ax, ax
     jz .heap_prepared
@@ -560,6 +560,11 @@ reset_bridge:
     jmp panic
 
 %include "src/pcat/loader.inc"
+; Only the real-mode loader uses this space. The 64-byte mailbox precedes
+; it and the protected-mode IDT replaces it after the image is loaded.
+times MB+64-($-$$+0x100) db 0
+%include "src/pcat/loader-v4.inc"
+times HEADER-($-$$+0x100) db 0
 times 0x1600-($-$$+0x100) db 0
 %include "src/pcat/loader-v2.inc"
 times 0x1a00-($-$$+0x100) db 0
@@ -603,6 +608,9 @@ gdt_task: dq 0
     times 0x1000-($-gdt) db 0
 gdt_end:
 selector_window: times 256 db 0
+; The largest PM16 v4 directory ends before the XMS state at 9500h.
+v4_table: times (32 + 4) * 24 db 0
+times 0x9500-($-$$+0x100) db 0
 
 ; Heap records occupy A000h..A7FFh, below this service code.
 times 0xa800-($-$$+0x100) db 0
