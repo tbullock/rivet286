@@ -13,6 +13,7 @@ Rivet grew out of PMTEST, a DOS hosted operating system for testing the IA-16 co
 
 ## Applications and tools
 
+- [ ] Bind Rivet and a PM16 application into a single DOS executable.
 - [ ] Add a C example that builds with the IA-16 SDK and runs under DOS.
 - [ ] Run ScottFree on Rivet.
 - [x] Run Berkeley SPICE3f5 with software floating point.
